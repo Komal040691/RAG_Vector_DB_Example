@@ -1,0 +1,30 @@
+# Environment variables — NEVER commit your API keys
+.env
+*.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+.venv/
+env/
+.env/
+
+# ChromaDB generated data (large binary files, rebuilds from script 02)
+chroma_db/
+
+# Generated output files
+embedding_clusters.png
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.code-workspace
