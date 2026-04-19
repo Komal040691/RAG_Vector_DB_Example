@@ -32,6 +32,16 @@ def embed(text: str) -> list[float]:
     return response.data[0].embedding
 
 
+def safe_input(prompt: str) -> str:
+    """Read input when running interactively; skip cleanly otherwise."""
+    if not sys.stdin or not sys.stdin.isatty():
+        return ""
+    try:
+        return input(prompt)
+    except EOFError:
+        return ""
+
+
 def retrieve(question: str, k: int = TOP_K) -> list[dict]:
     """Return top-k relevant chunks from the vector DB."""
     db         = chromadb.PersistentClient(path=DB_PATH)
@@ -150,7 +160,7 @@ DEMO_QUESTIONS = [
 
 for q in DEMO_QUESTIONS:
     run_rag_demo(q)
-    input("\n  [Press Enter to continue to the next question...]\n")
+    safe_input("\n  [Press Enter to continue to the next question...]\n")
 
 
 # ── Interactive mode ─────────────────────────────────────────
@@ -160,7 +170,7 @@ print("=" * 60)
 print("(Type 'quit' to exit)\n")
 
 while True:
-    user_q = input("Your question: ").strip()
+    user_q = safe_input("Your question: ").strip()
     if user_q.lower() in ("quit", "exit", "q", ""):
         break
     run_rag_demo(user_q)
