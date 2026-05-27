@@ -23,7 +23,7 @@ from data.sample_documents import DOCUMENTS
 load_dotenv(override=True)
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-EMBEDDING_MODEL = "text-embedding-ada-002"
+EMBEDDING_MODEL = "text-embedding-3-small"
 DB_PATH         = "./chroma_db"
 COLLECTION_NAME = "rag_demo"
 
@@ -108,7 +108,7 @@ print(f"  First 8 values       : {[round(v, 5) for v in sample['embeddings'][0][
 print(f"\n  This is what ChromaDB stores for EVERY document:")
 print("    ┌─────────────────────────────────────────────┐")
 print("    │  ID       → unique identifier               │")
-print("    │  vector   → 1536 float numbers              │")
+print(f"    │  vector   → {dims} float numbers              │")
 print("    │  text     → original document text          │")
 print("    │  metadata → category, title, source, year   │")
 print("    └─────────────────────────────────────────────┘")
