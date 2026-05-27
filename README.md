@@ -83,7 +83,7 @@ OPENAI_API_KEY=sk-your-key-here
 Important notes:
 
 - Do not commit `.env`
-- The scripts currently use `text-embedding-ada-002` for embeddings
+- The scripts currently use `text-embedding-3-small` for embeddings
 - The RAG script currently uses `gpt-4.1-mini` for chat completions
 
 ### 3. Choose a Python command that works on your machine

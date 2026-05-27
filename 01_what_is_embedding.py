@@ -20,7 +20,7 @@ from openai import OpenAI
 
 load_dotenv(override=True)
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-EMBEDDING_MODEL = "text-embedding-ada-002"  # 1536 dimensions
+EMBEDDING_MODEL = "text-embedding-3-small"  # 1536 dimensions
 
 
 # ── Helper: get one embedding vector ────────────────────────
