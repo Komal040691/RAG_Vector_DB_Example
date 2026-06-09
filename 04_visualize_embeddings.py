@@ -36,10 +36,16 @@ collection = db.get_or_create_collection(name=COLLECTION_NAME)
 
 all_data = collection.get(include=["embeddings", "metadatas", "documents"])
 
+if not all_data["ids"]:
+    raise SystemExit("ERROR: No documents found in ChromaDB. Run 02_store_in_vectordb.py first.")
+
 ids        = all_data["ids"]
 embeddings = np.array(all_data["embeddings"])   # shape: (20, 1536)
 metadatas  = all_data["metadatas"]
 documents  = all_data["documents"]
+
+if embeddings.size == 0:
+    raise SystemExit("ERROR: No embeddings available to visualize.")
 
 print("=" * 60)
 print("EMBEDDING VISUALISER")

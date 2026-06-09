@@ -19,14 +19,26 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 load_dotenv(override=True)
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 EMBEDDING_MODEL = "text-embedding-3-small"  # 1536 dimensions
+
+
+def get_openai_client() -> OpenAI:
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise SystemExit("ERROR: OPENAI_API_KEY is missing. Create a .env file with your key and try again.")
+    return OpenAI(api_key=api_key)
+
+
+client = get_openai_client()
 
 
 # ── Helper: get one embedding vector ────────────────────────
 def embed(text: str) -> list[float]:
-    response = client.embeddings.create(model=EMBEDDING_MODEL, input=text)
-    return response.data[0].embedding
+    try:
+        response = client.embeddings.create(model=EMBEDDING_MODEL, input=text)
+        return response.data[0].embedding
+    except Exception as exc:
+        raise SystemExit(f"ERROR: Failed to create embedding for '{text[:40]}...': {exc}")
 
 
 # ── Helper: cosine similarity between two vectors ───────────
@@ -46,7 +58,7 @@ sentence = "The cat sat on the mat."
 vector = embed(sentence)
 
 print(f"\nSentence : '{sentence}'")
-print(f"Dimensions: {len(vector)}")          # 1536 dims with ada-002
+print(f"Dimensions: {len(vector)}")          # 1536 dims with text-embedding-3-small
 print(f"\nFirst 10 values of the vector:")
 for i, val in enumerate(vector[:10]):
     print(f"  [{i:4d}]  {val: .6f}")

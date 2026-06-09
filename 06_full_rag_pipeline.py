@@ -13,23 +13,35 @@
 
 import os
 import sys
-sys.stdout.reconfigure(encoding="utf-8")
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
 import chromadb
 from dotenv import load_dotenv
 from openai import OpenAI
 
 load_dotenv(override=True)
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-
-EMBEDDING_MODEL = "text-embedding-ada-002"
+EMBEDDING_MODEL = "text-embedding-3-small"
 CHAT_MODEL      = "gpt-4.1-mini"
 DB_PATH         = "./chroma_db"
 COLLECTION_NAME = "rag_demo"
 TOP_K           = 3
 
+
+def get_openai_client() -> OpenAI:
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise SystemExit("ERROR: OPENAI_API_KEY is missing. Create a .env file with your key and try again.")
+    return OpenAI(api_key=api_key)
+
+
+client = get_openai_client()
+
 def embed(text: str) -> list[float]:
-    response = client.embeddings.create(model=EMBEDDING_MODEL, input=text)
-    return response.data[0].embedding
+    try:
+        response = client.embeddings.create(model=EMBEDDING_MODEL, input=text)
+        return response.data[0].embedding
+    except Exception as exc:
+        raise SystemExit(f"ERROR: Failed to create embedding for '{text[:40]}...': {exc}")
 
 
 def safe_input(prompt: str) -> str:
@@ -47,19 +59,33 @@ def retrieve(question: str, k: int = TOP_K) -> list[dict]:
     db         = chromadb.PersistentClient(path=DB_PATH)
     collection = db.get_or_create_collection(name=COLLECTION_NAME)
 
+    if collection.count() == 0:
+        raise SystemExit("ERROR: No documents found in ChromaDB. Run 02_store_in_vectordb.py first.")
+
     q_vector = embed(question)
-    results  = collection.query(
-        query_embeddings = [q_vector],
-        n_results        = k,
-        include          = ["documents", "metadatas", "distances"],
-    )
+    try:
+        results  = collection.query(
+            query_embeddings = [q_vector],
+            n_results        = k,
+            include          = ["documents", "metadatas", "distances"],  # type: ignore[arg-type]
+        )
+    except Exception as exc:
+        raise SystemExit(f"ERROR: Failed to query ChromaDB: {exc}")
+
+    doc_ids = results.get("ids") or [[]]
+    documents = results.get("documents") or [[]]
+    metadatas = results.get("metadatas") or [[]]
+    distances = results.get("distances") or [[]]
+
+    if not doc_ids[0] or not documents[0] or not metadatas[0] or not distances[0]:
+        raise SystemExit("ERROR: ChromaDB returned no results for this question.")
 
     chunks = []
     for doc_id, text, meta, dist in zip(
-        results["ids"][0],
-        results["documents"][0],
-        results["metadatas"][0],
-        results["distances"][0],
+        doc_ids[0],
+        documents[0],
+        metadatas[0],
+        distances[0],
     ):
         chunks.append({
             "id":       doc_id,
@@ -72,16 +98,20 @@ def retrieve(question: str, k: int = TOP_K) -> list[dict]:
 
 def ask_without_rag(question: str) -> str:
     """Ask GPT with no extra context (baseline / potential hallucination)."""
-    response = client.chat.completions.create(
-        model    = CHAT_MODEL,
-        messages = [
-            {"role": "system", "content": "You are a helpful assistant."},
-            {"role": "user",   "content": question},
-        ],
-        max_tokens  = 200,
-        temperature = 0.7,
-    )
-    return response.choices[0].message.content.strip()
+    try:
+        response = client.chat.completions.create(
+            model    = CHAT_MODEL,
+            messages = [
+                {"role": "system", "content": "You are a helpful assistant."},
+                {"role": "user",   "content": question},
+            ],
+            max_tokens  = 200,
+            temperature = 0.7,
+        )
+        content = response.choices[0].message.content or ""
+        return content.strip()
+    except Exception as exc:
+        raise SystemExit(f"ERROR: Failed to get the no-RAG answer: {exc}")
 
 
 def ask_with_rag(question: str, chunks: list[dict]) -> str:
@@ -96,16 +126,20 @@ def ask_with_rag(question: str, chunks: list[dict]) -> str:
         "information, say so. Do not make things up.\n\n"
         f"CONTEXT:\n{context_block}"
     )
-    response = client.chat.completions.create(
-        model    = CHAT_MODEL,
-        messages = [
-            {"role": "system", "content": system_prompt},
-            {"role": "user",   "content": question},
-        ],
-        max_tokens  = 300,
-        temperature = 0.2,   # low temp for factual grounded answers
-    )
-    return response.choices[0].message.content.strip()
+    try:
+        response = client.chat.completions.create(
+            model    = CHAT_MODEL,
+            messages = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user",   "content": question},
+            ],
+            max_tokens  = 300,
+            temperature = 0.2,   # low temp for factual grounded answers
+        )
+        content = response.choices[0].message.content or ""
+        return content.strip()
+    except Exception as exc:
+        raise SystemExit(f"ERROR: Failed to get the RAG answer: {exc}")
 
 
 # ── Full pipeline demo ───────────────────────────────────────

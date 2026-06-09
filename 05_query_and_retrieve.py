@@ -16,21 +16,35 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 load_dotenv(override=True)
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-
-EMBEDDING_MODEL = "text-embedding-ada-002"
+EMBEDDING_MODEL = "text-embedding-3-small"
 DB_PATH         = "./chroma_db"
 COLLECTION_NAME = "rag_demo"
 TOP_K           = 3
 
+
+def get_openai_client() -> OpenAI:
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise SystemExit("ERROR: OPENAI_API_KEY is missing. Create a .env file with your key and try again.")
+    return OpenAI(api_key=api_key)
+
+
+client = get_openai_client()
+
 def embed(text: str) -> list[float]:
-    response = client.embeddings.create(model=EMBEDDING_MODEL, input=text)
-    return response.data[0].embedding
+    try:
+        response = client.embeddings.create(model=EMBEDDING_MODEL, input=text)
+        return response.data[0].embedding
+    except Exception as exc:
+        raise SystemExit(f"ERROR: Failed to create embedding for '{text[:40]}...': {exc}")
 
 
 # ── Connect ─────────────────────────────────────────────────
 db         = chromadb.PersistentClient(path=DB_PATH)
 collection = db.get_or_create_collection(name=COLLECTION_NAME)
+
+if collection.count() == 0:
+    raise SystemExit("ERROR: No documents found in ChromaDB. Run 02_store_in_vectordb.py first.")
 
 
 # ── Demo queries ─────────────────────────────────────────────
@@ -50,17 +64,25 @@ def run_query(question: str) -> None:
 
     # Step 1 — embed the query
     print("\nStep 1 — Embedding the query...")
-    q_vector = embed(question)
-    print(f"  Query vector: [{q_vector[0]:.5f}, {q_vector[1]:.5f}, "
-          f"{q_vector[2]:.5f}, ... ] ({len(q_vector)} dims)")
+    try:
+        q_vector = embed(question)
+        print(f"  Query vector: [{q_vector[0]:.5f}, {q_vector[1]:.5f}, "
+              f"{q_vector[2]:.5f}, ... ] ({len(q_vector)} dims)")
+    except SystemExit:
+        raise
+    except Exception as exc:
+        raise SystemExit(f"ERROR: Failed to process query '{question}': {exc}")
 
     # Step 2 — search ChromaDB
     print(f"\nStep 2 — Searching for top {TOP_K} nearest neighbours...")
-    results = collection.query(
-        query_embeddings = [q_vector],
-        n_results        = TOP_K,
-        include          = ["documents", "metadatas", "distances"],
-    )
+    try:
+        results = collection.query(
+            query_embeddings = [q_vector],
+            n_results        = TOP_K,
+            include          = ["documents", "metadatas", "distances"],
+        )
+    except Exception as exc:
+        raise SystemExit(f"ERROR: Failed to query ChromaDB: {exc}")
 
     doc_ids   = results["ids"][0]
     distances = results["distances"][0]    # lower = more similar
@@ -111,7 +133,10 @@ print("=" * 60)
 print("(Type 'quit' to exit)\n")
 
 while True:
-    user_q = input("Your question: ").strip()
+    try:
+        user_q = input("Your question: ").strip()
+    except EOFError:
+        break
     if user_q.lower() in ("quit", "exit", "q", ""):
         break
     run_query(user_q)

@@ -27,6 +27,9 @@ print("=" * 60)
 print(f"VECTOR DATABASE INSPECTOR  ({total} documents stored)")
 print("=" * 60)
 
+if total == 0:
+    raise SystemExit("ERROR: No documents found in ChromaDB. Run 02_store_in_vectordb.py first.")
+
 
 # ── Helper ───────────────────────────────────────────────────
 def cosine_similarity(a, b):
